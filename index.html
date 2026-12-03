@@ -167,6 +167,7 @@
     <button id="ctrlBtn" class="hidden">ควบคุม</button>
     <button id="rightBtn" class="hidden" title="แตะครั้งถัดไปเป็นคลิกขวา">คลิกขวา</button>
     <input id="textbox" class="hidden" placeholder="พิมพ์ข้อความแล้วกด Enter">
+    <button id="qBtn" title="สลับโหมดภาพ">โหมด: คมชัด</button>
     <button id="fsBtn">เต็มจอ</button>
     <span class="sp"></span>
     <button id="chatBtn">แชท</button>
@@ -414,6 +415,15 @@ function startAdmin(){
     stage.focus();
   };
   $('#chatBtn').onclick = () => $('#chat').classList.toggle('hidden');
+
+  // สลับโหมดภาพ: คมชัด <-> ลื่น (ส่งคำสั่งไปให้ client ปรับ)
+  let qMode = 'sharp';
+  $('#qBtn').onclick = () => {
+    qMode = qMode === 'sharp' ? 'smooth' : 'sharp';
+    $('#qBtn').textContent = 'โหมด: ' + (qMode === 'sharp' ? 'คมชัด' : 'ลื่น');
+    send({t:'quality', mode: qMode});
+    stage.focus();
+  };
 }
 
 // =====================================================================
@@ -423,6 +433,7 @@ function startClient(adminId){
   show('#client');
   let peer = null, conn = null, call = null, stream = null, adminName = 'Admin';
   let agent = null, agentMonitors = [], monIndex = 0, isMonitor = false, ended = false;
+  let vtrack = null, vsender = null, qMode = 'sharp';
   const title = (t, lead = '') => { $('#cTitle').textContent = t; $('#cLead').textContent = lead; };
   const allowed = () => $('#allowCtrl').checked;
   const canControl = () => !!(stream && allowed() && agent && isMonitor);
@@ -483,7 +494,12 @@ function startClient(adminId){
       }
       else if (m.t === 'busy') { title('ลิงก์นี้กำลังถูกใช้งานอยู่', 'admin กำลังดูเครื่องอื่น ลองใหม่อีกครั้งภายหลัง'); finish(false); }
       else if (m.t === 'end') { title('admin จบการรีโมทแล้ว', 'ปิดหน้านี้ได้เลย'); finish(false); }
-      else if (m.t === 'chat') chatAdd(adminName, String(m.s || '').slice(0, 1000));
+      else if (m.t === 'chat'){
+        const s = String(m.s || '').slice(0, 1000);
+        chatAdd(adminName, s);
+        sendAgent({t:'notify', from: adminName, s}); // เด้ง popup บนเดสก์ท็อป client
+      }
+      else if (m.t === 'quality') applyQuality(m.mode);   // admin สั่งสลับโหมดคุณภาพ
       else if (INPUT_TYPES.includes(m.t) && canControl()) sendAgent(m);
     });
     conn.on('close', () => { if (!ended){ title('การเชื่อมต่อสิ้นสุดแล้ว', 'admin ปิดหน้าเว็บหรือยกเลิกลิงก์'); finish(false); } });
@@ -496,7 +512,11 @@ function startClient(adminId){
   $('#shareBtn').onclick = async () => {
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: 30, cursor: 'always', displaySurface: 'monitor' },
+        video: {
+          cursor: 'always', displaySurface: 'monitor',
+          frameRate: { ideal: 12, max: 20 },               // ลด fps เพื่อเอา bitrate ไปเพิ่มความคม
+          width: { ideal: 3840 }, height: { ideal: 2160 }, // ขอความละเอียดเต็มจอ ตัวอักษรคม
+        },
         audio: false,
         // บอก Chrome ให้เน้น "ทั้งหน้าจอ" และตัดตัวเลือกแท็บ/สลับจอออก
         monitorTypeSurfaces: 'include',
@@ -505,13 +525,13 @@ function startClient(adminId){
         preferCurrentTab: false,
       });
     } catch(_) { return; }
-    const track = stream.getVideoTracks()[0];
-    try { track.contentHint = 'detail'; } catch(_){}   // เน้นความคมของตัวอักษร
-    isMonitor = track.getSettings().displaySurface === 'monitor';
-    track.onended = () => stopShare();
+    vtrack = stream.getVideoTracks()[0];
+    try { vtrack.contentHint = 'detail'; } catch(_){}   // เน้นความคมของตัวอักษร
+    isMonitor = vtrack.getSettings().displaySurface === 'monitor';
+    vtrack.onended = () => stopShare();
     $('#preview').srcObject = stream;
     call = peer.call(adminId, stream);
-    tuneBitrate(call);
+    grabSender(call);
     $('#allowCtrl2').checked = allowed();
     show('#cAsk', false); show('#cLive'); show('#cAgent');
     title(`${adminName} กำลังดูหน้าจอของคุณ`, '');
@@ -520,24 +540,33 @@ function startClient(adminId){
     sendStatus();
   };
 
-  // เพิ่มเพดาน bitrate และห้ามลดความละเอียด เพื่อให้ตัวหนังสือคมขึ้น
-  async function tuneBitrate(call){
-    for (let i = 0; i < 10; i++){
+  // โหมดคุณภาพ 2 แบบ ที่ admin สั่งสลับได้
+  const QUALITY = {
+    sharp:  { bitrate: 20_000_000, fps: 12, pref: 'maintain-resolution' }, // คมชัด: ตัวหนังสือคม
+    smooth: { bitrate: 12_000_000, fps: 30, pref: 'maintain-framerate' },  // ลื่น: ภาพเคลื่อนไหวลื่น
+  };
+  async function grabSender(call){
+    for (let i = 0; i < 10 && !vsender; i++){
       const pc = call.peerConnection;
-      const sender = pc && pc.getSenders().find(s => s.track && s.track.kind === 'video');
-      if (sender){
-        try {
-          const p = sender.getParameters();
-          p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
-          p.encodings[0].maxBitrate = 10_000_000;       // ~10 Mbps ให้ตัวอักษรคม
-          p.encodings[0].scaleResolutionDownBy = 1;      // ส่งความละเอียดเต็ม ไม่ย่อ
-          p.degradationPreference = 'maintain-resolution'; // เน็ตตกให้ลด fps ไม่ลดความคม
-          await sender.setParameters(p);
-        } catch(_){}
-        return;
-      }
-      await new Promise(r => setTimeout(r, 300)); // รอ sender พร้อม
+      vsender = pc && pc.getSenders().find(s => s.track && s.track.kind === 'video');
+      if (!vsender) await new Promise(r => setTimeout(r, 300));
     }
+    applyQuality(qMode);
+  }
+  async function applyQuality(mode){
+    qMode = mode in QUALITY ? mode : 'sharp';
+    const q = QUALITY[qMode];
+    if (vsender){
+      try {
+        const p = vsender.getParameters();
+        p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
+        p.encodings[0].maxBitrate = q.bitrate;
+        p.encodings[0].scaleResolutionDownBy = 1;
+        p.degradationPreference = q.pref;
+        await vsender.setParameters(p);
+      } catch(_){}
+    }
+    if (vtrack){ try { await vtrack.applyConstraints({ frameRate: { ideal: q.fps, max: q.fps + 8 } }); } catch(_){} }
   }
 
   function stopShare(){
@@ -551,7 +580,7 @@ function startClient(adminId){
     ended = true;
     sendAgent({t:'release'});
     if (stream) stream.getTracks().forEach(t => t.stop());
-    stream = null;
+    stream = null; vtrack = null; vsender = null;
     try { if (call) call.close(); } catch(_){}
     try { if (peer) peer.destroy(); } catch(_){}
     try { if (agent) agent.close(); } catch(_){}
