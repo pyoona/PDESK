@@ -52,12 +52,17 @@
   #modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
   #modal .card{max-width:420px;width:100%}
   #modal .row{margin-top:16px}
-  #chat{position:fixed;right:12px;bottom:12px;width:min(320px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:12px;z-index:5;font-size:14px}
+  #chat{position:fixed;right:12px;bottom:12px;width:min(320px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:12px;z-index:50;font-size:14px;box-shadow:0 8px 30px #0007;overflow:hidden;touch-action:none}
+  #chathead{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#20252f;cursor:move;user-select:none}
+  #chathead b{flex:1;font-size:14px}
+  #chathead button{min-height:0;width:28px;height:28px;padding:0;background:transparent;border:0;color:var(--mute);font-size:18px;line-height:1;cursor:pointer}
+  #chathead button:hover{color:var(--ink)}
   #chatlog{max-height:180px;overflow:auto;padding:10px 12px}
   #chatlog div{margin:2px 0}
   #chatform{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}
   #chatform input{flex:1;min-height:34px;padding:4px 8px}
   #chatform button{min-height:34px;padding:4px 10px}
+  #chat.min #chatbody{display:none}
 </style>
 </head>
 <body>
@@ -117,13 +122,13 @@
       <rect x="150" y="236" width="76" height="34" rx="17" fill="#fff" stroke="#d7dbe2"/>
       <text x="188" y="258" fill="#5f6368" font-size="14" text-anchor="middle" font-family="sans-serif">Cancel</text>
       <!-- คำอธิบายภาษาไทย ชี้จุด -->
-      <text x="332" y="72" fill="#1fb86a" font-size="12.5" font-weight="700" font-family="sans-serif">① เลือกนี่</text>
-      <path d="M330 66 L326 66" stroke="#1fb86a" stroke-width="2"/>
-      <text x="20" y="150" fill="#1fb86a" font-size="12.5" font-weight="700" font-family="sans-serif">② คลิกจอ</text>
-      <path d="M118 150 L146 150" stroke="#1fb86a" stroke-width="2" marker-end="url(#ar)"/>
-      <text x="336" y="224" fill="#1fb86a" font-size="12.5" font-weight="700" font-family="sans-serif">③ กด Share</text>
-      <path d="M300 228 L292 234" stroke="#1fb86a" stroke-width="2" marker-end="url(#ar)"/>
-      <defs><marker id="ar" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#1fb86a"/></marker></defs>
+      <text x="330" y="74" fill="#ff1a1a" font-size="17" font-weight="700" font-family="sans-serif">① เลือกนี่</text>
+      <path d="M328 68 L322 68" stroke="#ff1a1a" stroke-width="2.5"/>
+      <text x="14" y="152" fill="#ff1a1a" font-size="17" font-weight="700" font-family="sans-serif">② คลิกจอ</text>
+      <path d="M112 147 L146 147" stroke="#ff1a1a" stroke-width="2.5" marker-end="url(#ar)"/>
+      <text x="334" y="222" fill="#ff1a1a" font-size="17" font-weight="700" font-family="sans-serif">③ กด Share</text>
+      <path d="M300 226 L292 234" stroke="#ff1a1a" stroke-width="2.5" marker-end="url(#ar)"/>
+      <defs><marker id="ar" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#ff1a1a"/></marker></defs>
     </svg>
     <button class="pri big" id="shareBtn">แชร์หน้าจอ</button>
     <label style="margin-top:16px"><input type="checkbox" id="allowCtrl" checked> อนุญาตให้ควบคุมเมาส์และคีย์บอร์ด</label>
@@ -176,8 +181,15 @@
 <div id="modal" class="hidden"><div class="card" id="modalBody"></div></div>
 
 <div id="chat" class="hidden">
-  <div id="chatlog"></div>
-  <form id="chatform"><input id="chatIn" placeholder="พิมพ์ข้อความ..." autocomplete="off"><button>ส่ง</button></form>
+  <div id="chathead">
+    <b>แชท</b>
+    <button id="chatMin" title="ย่อ/ขยาย">—</button>
+    <button id="chatClose" title="ปิด">✕</button>
+  </div>
+  <div id="chatbody">
+    <div id="chatlog"></div>
+    <form id="chatform"><input id="chatIn" placeholder="พิมพ์ข้อความ..." autocomplete="off"><button>ส่ง</button></form>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -219,6 +231,36 @@ $('#chatform').addEventListener('submit', e => {
   e.preventDefault(); const s = $('#chatIn').value.trim(); if (!s) return;
   chatSend(s); chatAdd('ฉัน', s); $('#chatIn').value = '';
 });
+
+// ปุ่มย่อ / ปิด กล่องแชท
+$('#chatMin').onclick = () => $('#chat').classList.toggle('min');
+$('#chatClose').onclick = () => show('#chat', false);
+
+// ลากกล่องแชทไปวางที่ไหนก็ได้
+(function makeDraggable(){
+  const box = $('#chat'), head = $('#chathead');
+  let sx, sy, ox, oy, dragging = false;
+  head.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return; // กดปุ่มย่อ/ปิดไม่นับเป็นลาก
+    dragging = true;
+    head.setPointerCapture(e.pointerId);
+    const r = box.getBoundingClientRect();
+    box.style.left = r.left + 'px'; box.style.top = r.top + 'px';
+    box.style.right = 'auto'; box.style.bottom = 'auto';
+    sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+  });
+  head.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const w = box.offsetWidth, h = box.offsetHeight;
+    let nx = ox + (e.clientX - sx), ny = oy + (e.clientY - sy);
+    nx = Math.min(Math.max(0, nx), innerWidth - w);   // ไม่ให้หลุดขอบจอ
+    ny = Math.min(Math.max(0, ny), innerHeight - h);
+    box.style.left = nx + 'px'; box.style.top = ny + 'px';
+  });
+  const end = () => dragging = false;
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
+})();
 
 const linkId = location.hash.slice(1);
 if (linkId) startClient(linkId); else startAdmin();
@@ -435,7 +477,7 @@ function startClient(adminId){
       if (!m || typeof m !== 'object') return;
       if (m.t === 'hello'){
         adminName = String(m.name || 'Admin').slice(0, 40);
-        title('ขอ Remote คอมพิวเตอร์ของคุณ', '');
+        title(`${adminName} ขอ Remote คอมพิวเตอร์ของคุณ`, '');
         show('#cAsk');
         send({t:'hello', name: navigator.platform || 'client'});
       }
