@@ -464,11 +464,12 @@ function startClient(adminId){
       });
     } catch(_) { return; }
     const track = stream.getVideoTracks()[0];
-    try { track.contentHint = 'detail'; } catch(_){}
+    try { track.contentHint = 'detail'; } catch(_){}   // เน้นความคมของตัวอักษร
     isMonitor = track.getSettings().displaySurface === 'monitor';
     track.onended = () => stopShare();
     $('#preview').srcObject = stream;
     call = peer.call(adminId, stream);
+    tuneBitrate(call);
     $('#allowCtrl2').checked = allowed();
     show('#cAsk', false); show('#cLive'); show('#cAgent');
     title(`${adminName} กำลังดูหน้าจอของคุณ`, '');
@@ -476,6 +477,26 @@ function startClient(adminId){
     if (agentMonitors.length) pickMonitor();
     sendStatus();
   };
+
+  // เพิ่มเพดาน bitrate และห้ามลดความละเอียด เพื่อให้ตัวหนังสือคมขึ้น
+  async function tuneBitrate(call){
+    for (let i = 0; i < 10; i++){
+      const pc = call.peerConnection;
+      const sender = pc && pc.getSenders().find(s => s.track && s.track.kind === 'video');
+      if (sender){
+        try {
+          const p = sender.getParameters();
+          p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
+          p.encodings[0].maxBitrate = 10_000_000;       // ~10 Mbps ให้ตัวอักษรคม
+          p.encodings[0].scaleResolutionDownBy = 1;      // ส่งความละเอียดเต็ม ไม่ย่อ
+          p.degradationPreference = 'maintain-resolution'; // เน็ตตกให้ลด fps ไม่ลดความคม
+          await sender.setParameters(p);
+        } catch(_){}
+        return;
+      }
+      await new Promise(r => setTimeout(r, 300)); // รอ sender พร้อม
+    }
+  }
 
   function stopShare(){
     send({t:'stopped'});
