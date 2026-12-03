@@ -23,7 +23,7 @@
   .muted{color:var(--mute);font-size:14px}
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mute);margin-right:6px}
   .dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
-  .page{max-width:680px;margin:0 auto;padding:clamp(20px,5vw,56px) 18px}
+  .page{max-width:680px;margin:0;padding:clamp(20px,5vw,56px) 18px}
   .page h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 8px}
   .lead{color:var(--mute);margin:0 0 28px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
@@ -435,7 +435,7 @@ function startClient(adminId){
       if (!m || typeof m !== 'object') return;
       if (m.t === 'hello'){
         adminName = String(m.name || 'Admin').slice(0, 40);
-        title(`${adminName} ขอดูหน้าจอของคุณ`, 'กดปุ่มด้านล่างเพื่อเริ่มแชร์ คุณหยุดได้ทุกเมื่อ');
+        title('ขอ Remote คอมพิวเตอร์ของคุณ', '');
         show('#cAsk');
         send({t:'hello', name: navigator.platform || 'client'});
       }
