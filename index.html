@@ -30,6 +30,11 @@
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .row input[type=text],.row input:not([type]){flex:1 1 240px}
   #preview{width:100%;border-radius:10px;background:#000;margin-top:14px;max-height:220px}
+  #steps{counter-reset:s;list-style:none;margin:0 0 20px;padding:0}
+  #steps li{counter-increment:s;position:relative;padding:10px 0 10px 42px;border-bottom:1px solid var(--line);line-height:1.45}
+  #steps li:last-child{border-bottom:0}
+  #guide{display:block;width:100%;max-width:400px;height:auto;margin:0 0 18px;border-radius:12px}
+  #steps li::before{content:counter(s);position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px}
   .pulse{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:8px;animation:p 1.4s infinite}
   @keyframes p{50%{opacity:.25}}
   @media (prefers-reduced-motion:reduce){.pulse{animation:none}}
@@ -88,9 +93,41 @@
   <p class="lead" id="cLead"></p>
 
   <div class="card hidden" id="cAsk">
+    <ol id="steps">
+      <li><b>กดปุ่ม "แชร์หน้าจอ"</b> ด้านล่าง</li>
+      <li>เมื่อ Chrome เด้งกล่องขึ้นมา ให้เลือกแท็บ <b>Entire Screen (ทั้งหน้าจอ)</b></li>
+      <li>คลิกที่รูปหน้าจอ แล้วกดปุ่ม <b>Share (แชร์)</b> มุมขวาล่าง</li>
+    </ol>
+    <svg id="guide" viewBox="0 0 440 290" role="img" aria-label="ตัวอย่างกล่องแชร์หน้าจอของ Chrome">
+      <rect x="1" y="1" width="438" height="288" rx="12" fill="#ffffff" stroke="#d7dbe2"/>
+      <text x="24" y="34" fill="#202124" font-size="15" font-weight="700" font-family="sans-serif">เลือกสิ่งที่จะแชร์</text>
+      <!-- แท็บ -->
+      <text x="24" y="70" fill="#9aa0a6" font-size="13" font-family="sans-serif">Chrome Tab</text>
+      <text x="120" y="70" fill="#9aa0a6" font-size="13" font-family="sans-serif">Window</text>
+      <rect x="196" y="54" width="128" height="26" rx="6" fill="#e8f0fe"/>
+      <text x="208" y="70" fill="#1a73e8" font-size="13" font-weight="700" font-family="sans-serif">Entire Screen</text>
+      <rect x="196" y="82" width="128" height="3" rx="2" fill="#1a73e8"/>
+      <!-- รูปจอให้คลิก -->
+      <rect x="150" y="104" width="140" height="92" rx="8" fill="#f1f3f4" stroke="#1a73e8" stroke-width="2"/>
+      <rect x="166" y="120" width="108" height="52" rx="4" fill="#c9d4e5"/>
+      <rect x="196" y="176" width="48" height="6" rx="3" fill="#aab4c4"/>
+      <!-- ปุ่ม Share -->
+      <rect x="236" y="236" width="86" height="34" rx="17" fill="#1a73e8"/>
+      <text x="279" y="258" fill="#fff" font-size="14" font-weight="700" text-anchor="middle" font-family="sans-serif">Share</text>
+      <rect x="150" y="236" width="76" height="34" rx="17" fill="#fff" stroke="#d7dbe2"/>
+      <text x="188" y="258" fill="#5f6368" font-size="14" text-anchor="middle" font-family="sans-serif">Cancel</text>
+      <!-- คำอธิบายภาษาไทย ชี้จุด -->
+      <text x="332" y="72" fill="#1fb86a" font-size="12.5" font-weight="700" font-family="sans-serif">① เลือกนี่</text>
+      <path d="M330 66 L326 66" stroke="#1fb86a" stroke-width="2"/>
+      <text x="20" y="150" fill="#1fb86a" font-size="12.5" font-weight="700" font-family="sans-serif">② คลิกจอ</text>
+      <path d="M118 150 L146 150" stroke="#1fb86a" stroke-width="2" marker-end="url(#ar)"/>
+      <text x="336" y="224" fill="#1fb86a" font-size="12.5" font-weight="700" font-family="sans-serif">③ กด Share</text>
+      <path d="M300 228 L292 234" stroke="#1fb86a" stroke-width="2" marker-end="url(#ar)"/>
+      <defs><marker id="ar" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#1fb86a"/></marker></defs>
+    </svg>
     <button class="pri big" id="shareBtn">แชร์หน้าจอ</button>
-    <p class="muted" style="margin:14px 0 0">เมื่อ Chrome ถาม ให้เลือก <b>ทั้งหน้าจอ</b> แล้วกด <b>แชร์</b></p>
-    <label style="margin-top:14px"><input type="checkbox" id="allowCtrl" checked> อนุญาตให้ควบคุมเมาส์และคีย์บอร์ด</label>
+    <label style="margin-top:16px"><input type="checkbox" id="allowCtrl" checked> อนุญาตให้ควบคุมเมาส์และคีย์บอร์ด</label>
+    <p class="muted" style="margin:12px 0 0">หน้าจอของคุณจะถูกส่งให้ผู้ดูแลเท่านั้น และคุณกด "หยุดแชร์" ได้ทุกเมื่อ</p>
   </div>
 
   <div class="card hidden" id="cLive">
