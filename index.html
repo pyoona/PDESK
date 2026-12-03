@@ -416,7 +416,15 @@ function startClient(adminId){
 
   $('#shareBtn').onclick = async () => {
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, cursor: 'always' }, audio: false });
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30, cursor: 'always', displaySurface: 'monitor' },
+        audio: false,
+        // บอก Chrome ให้เน้น "ทั้งหน้าจอ" และตัดตัวเลือกแท็บ/สลับจอออก
+        monitorTypeSurfaces: 'include',
+        surfaceSwitching: 'exclude',
+        selfBrowserSurface: 'exclude',
+        preferCurrentTab: false,
+      });
     } catch(_) { return; }
     const track = stream.getVideoTracks()[0];
     try { track.contentHint = 'detail'; } catch(_){}
