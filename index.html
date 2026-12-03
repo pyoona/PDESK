@@ -416,12 +416,15 @@ function startAdmin(){
   };
   $('#chatBtn').onclick = () => $('#chat').classList.toggle('hidden');
 
-  // สลับโหมดภาพ: คมชัด <-> ลื่น (ส่งคำสั่งไปให้ client ปรับ)
-  let qMode = 'sharp';
+  // สลับโหมดภาพ: ชัดที่สุด -> คมชัด -> ลื่น (วน) ส่งคำสั่งให้ client ปรับ
+  const Q_ORDER = ['best', 'sharp', 'smooth'];
+  const Q_LABEL = { best: 'ชัดที่สุด', sharp: 'คมชัด', smooth: 'ลื่น' };
+  let qi = 1; // เริ่มที่ "คมชัด"
   $('#qBtn').onclick = () => {
-    qMode = qMode === 'sharp' ? 'smooth' : 'sharp';
-    $('#qBtn').textContent = 'โหมด: ' + (qMode === 'sharp' ? 'คมชัด' : 'ลื่น');
-    send({t:'quality', mode: qMode});
+    qi = (qi + 1) % Q_ORDER.length;
+    const mode = Q_ORDER[qi];
+    $('#qBtn').textContent = 'โหมด: ' + Q_LABEL[mode];
+    send({t:'quality', mode});
     stage.focus();
   };
 }
@@ -540,10 +543,11 @@ function startClient(adminId){
     sendStatus();
   };
 
-  // โหมดคุณภาพ 2 แบบ ที่ admin สั่งสลับได้
+  // โหมดคุณภาพ ที่ admin สั่งสลับได้
   const QUALITY = {
-    sharp:  { bitrate: 20_000_000, fps: 12, pref: 'maintain-resolution' }, // คมชัด: ตัวหนังสือคม
-    smooth: { bitrate: 12_000_000, fps: 30, pref: 'maintain-framerate' },  // ลื่น: ภาพเคลื่อนไหวลื่น
+    best:   { bitrate: 40_000_000, fps: 5,  pref: 'maintain-resolution', hint: 'text' },   // ชัดที่สุด: fps ต่ำ บิตเรตสูงสุด
+    sharp:  { bitrate: 20_000_000, fps: 12, pref: 'maintain-resolution', hint: 'detail' },  // คมชัด
+    smooth: { bitrate: 12_000_000, fps: 30, pref: 'maintain-framerate',  hint: 'motion' },  // ลื่น
   };
   async function grabSender(call){
     for (let i = 0; i < 10 && !vsender; i++){
@@ -556,6 +560,7 @@ function startClient(adminId){
   async function applyQuality(mode){
     qMode = mode in QUALITY ? mode : 'sharp';
     const q = QUALITY[qMode];
+    if (vtrack){ try { vtrack.contentHint = q.hint; } catch(_){} }
     if (vsender){
       try {
         const p = vsender.getParameters();
@@ -566,7 +571,7 @@ function startClient(adminId){
         await vsender.setParameters(p);
       } catch(_){}
     }
-    if (vtrack){ try { await vtrack.applyConstraints({ frameRate: { ideal: q.fps, max: q.fps + 8 } }); } catch(_){} }
+    if (vtrack){ try { await vtrack.applyConstraints({ frameRate: { ideal: q.fps, max: q.fps + 5 } }); } catch(_){} }
   }
 
   function stopShare(){
