@@ -40,8 +40,10 @@ jobs:
 
   # ---------- Mac (สองสถาปัตยกรรม) ----------
   mac:
+    needs: windows            # รอ Windows สร้าง Release ก่อน กันการชนกันตอนสร้าง tag
     strategy:
       fail-fast: false
+      max-parallel: 1         # Mac สองตัวทำทีละตัว กันการชนกันตอนแนบไฟล์เข้า Release
       matrix:
         include:
           - runner: macos-14   # Apple Silicon (M1/M2/M3)
