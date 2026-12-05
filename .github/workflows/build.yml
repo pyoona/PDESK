@@ -38,19 +38,13 @@ jobs:
           name: latest
           files: dist/LinkRemote-Agent.exe
 
-  # ---------- Mac (สองสถาปัตยกรรม) ----------
+  # ---------- Mac ----------
+  # สร้างเฉพาะตอนกดเอง (ปุ่ม Run workflow) จะได้ไม่ต้องรอ Mac ทุกครั้งที่ push
+  # build เป็นไฟล์ Intel ตัวเดียว ใช้ได้กับ Mac ทุกรุ่น (ชิป M1/M2/M3 รันผ่าน Rosetta 2)
   mac:
+    if: github.event_name == 'workflow_dispatch'
     needs: windows            # รอ Windows สร้าง Release ก่อน กันการชนกันตอนสร้าง tag
-    strategy:
-      fail-fast: false
-      max-parallel: 1         # Mac สองตัวทำทีละตัว กันการชนกันตอนแนบไฟล์เข้า Release
-      matrix:
-        include:
-          - runner: macos-14   # Apple Silicon (M1/M2/M3)
-            suffix: arm64
-          - runner: macos-13   # Intel
-            suffix: intel
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -63,10 +57,10 @@ jobs:
       - name: build mac binary
         run: |
           pyinstaller --onefile --name LinkRemote-Agent --console control_agent.py
-          mv dist/LinkRemote-Agent dist/LinkRemote-Agent-mac-${{ matrix.suffix }}
+          mv dist/LinkRemote-Agent dist/LinkRemote-Agent-mac
       - name: release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: latest
-          files: dist/LinkRemote-Agent-mac-${{ matrix.suffix }}
+          files: dist/LinkRemote-Agent-mac
